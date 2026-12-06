@@ -142,6 +142,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
               Full name
               <input
                 ref={nameInputRef}
+                name="name"
                 type="text"
                 required
                 autoComplete="name"
@@ -155,6 +156,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Mobile number
               <input
+                name="mobile"
                 type="tel"
                 required
                 autoComplete="tel"
@@ -168,6 +170,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Email
               <input
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
@@ -181,6 +184,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Address (street &amp; suburb)
               <input
+                name="address"
                 type="text"
                 required
                 autoComplete="street-address"
@@ -194,6 +198,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Service
               <select
+                name="service"
                 required
                 value={selectedService}
                 onChange={(e) => onServiceChange(e.target.value)}
@@ -211,6 +216,7 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Preferred day
               <select
+                name="preferredDay"
                 required
                 value={preferredDay}
                 onChange={(e) => setPreferredDay(e.target.value)}

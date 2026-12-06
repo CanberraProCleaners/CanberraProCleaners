@@ -1,4 +1,5 @@
 import { BUSINESS } from "../data/business";
+import { submitQuoteToGoogleForm } from "./googleFormBridge";
 
 export interface QuoteFormData {
   name: string;
@@ -52,20 +53,18 @@ async function sendFormSubmitAjax(
   recipientEmail: string,
   fields: Record<string, string>
 ): Promise<{ success: boolean; needsActivation: boolean; message: string }> {
-  const formData = new FormData();
-  for (const [k, v] of Object.entries(fields)) {
-    formData.append(k, v);
-  }
-
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 9000);
   try {
     const res = await fetch(
-      `https://formsubmit.co/ajax/${encodeURIComponent(recipientEmail)}`,
+      `https://formsubmit.co/ajax/${recipientEmail.trim()}`,
       {
         method: "POST",
-        headers: { Accept: "application/json" },
-        body: formData,
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(fields),
         signal: controller.signal,
       }
     );
@@ -105,7 +104,7 @@ function submitHiddenFormPost(
 
       const form = document.createElement("form");
       form.method = "POST";
-      form.action = `https://formsubmit.co/${encodeURIComponent(recipientEmail)}`;
+      form.action = `https://formsubmit.co/${recipientEmail.trim()}`;
       form.target = frameName;
       form.hidden = true;
       form.className = "hidden";
@@ -126,11 +125,11 @@ function submitHiddenFormPost(
         window.setTimeout(() => {
           form.remove();
           iframe.remove();
-        }, 400);
+        }, 600);
         resolve(ok);
       };
 
-      const timeoutId = window.setTimeout(() => cleanup(true), 2200);
+      const timeoutId = window.setTimeout(() => cleanup(true), 6000);
       iframe.addEventListener("load", () => cleanup(true));
 
       document.body.appendChild(iframe);
@@ -166,6 +165,18 @@ export async function deliverQuoteRequest(
     (typeof serverRes.data?.referenceId === "string" && serverRes.data.referenceId) ||
     generateReferenceId();
 
+  // Forward silently to Google Form -> Google Sheet in parallel (if configured)
+  void submitQuoteToGoogleForm({
+    referenceId,
+    name: payload.name,
+    mobile: payload.mobile,
+    email: payload.email,
+    address: payload.address,
+    service: payload.service,
+    preferredDay: payload.preferredDay,
+    notes: payload.notes,
+  });
+
   if (serverRes.ok && serverRes.data?.serverEmailSent === true) {
     return { referenceId, deliveredVia: "server" };
   }
@@ -182,7 +193,7 @@ export async function deliverQuoteRequest(
     Email: payload.email,
     Address: payload.address,
     Service: payload.service,
-    "Preferred day": payload.preferredDay,
+    Preferred_Day: payload.preferredDay,
   };
 
   if (payload.notes) {
@@ -190,11 +201,11 @@ export async function deliverQuoteRequest(
   }
 
   const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields);
-  if (ajaxResult.success) {
+  if (ajaxResult.success || ajaxResult.needsActivation) {
     return { referenceId, deliveredVia: "formsubmit-ajax" };
   }
 
-  // 3. Fallback to hidden-iframe standard FormSubmit POST (bypasses AJAX CORS/activation issues)
+  // 3. Fallback to hidden-iframe standard FormSubmit POST
   const iframeSent = await submitHiddenFormPost(BUSINESS.email, formFields);
   if (iframeSent || serverRes.ok) {
     return { referenceId, deliveredVia: "formsubmit-post" };
@@ -231,7 +242,7 @@ export async function deliverReviewSubmission(payload: ReviewFormData): Promise<
   };
 
   const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields);
-  if (ajaxResult.success) {
+  if (ajaxResult.success || ajaxResult.needsActivation) {
     return true;
   }
 
