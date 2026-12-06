@@ -1059,9 +1059,7 @@ export default function App() {
                     Trusted cleaning services in Canberra for homes, tenants and offices
                   </h1>
                   <p className="text-[#DBEAFE] max-w-[50ch] mb-5 text-[14.5px] sm:text-base leading-relaxed">
-                    Carpet steam cleaning, end of lease cleaning, house cleaning and commercial
-                    cleaning across Canberra, Tralee and Queanbeyan. Get a free quote and book a
-                    same day clean when you need one.
+                    Get a free quote and book a same day clean when you need one.
                   </p>
                   <ul className="list-none p-0 m-0 space-y-2 text-[13.5px] sm:text-[15px] text-[#EFF6FF]">
                     {[
