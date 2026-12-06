@@ -1,0 +1,8 @@
+{
+  "name": "https://spotless.cleaning.canberra.netlify.app",
+  "description": "Professional home, office, carpet steam, and end-of-lease cleaning services across Canberra, Tralee NSW 2620, and Queanbeyan. Open 7 days, 8:00 AM – 8:00 PM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

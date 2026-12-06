@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canberra Pro Cleaners | End of Lease, Carpet &amp; House Cleaning Canberra</title>
+    <meta
+      name="description"
+      content="Canberra Pro Cleaners offers professional home, office, carpet steam, and end-of-lease cleaning across Canberra, Tralee NSW 2620, and Queanbeyan. Open 7 days, 8:00 AM – 8:00 PM."
+    />
+    <meta property="og:title" content="Canberra Pro Cleaners | End of Lease, Carpet &amp; House Cleaning Canberra" />
+    <meta
+      property="og:description"
+      content="Professional home, office, carpet steam, and end-of-lease cleaning services across Canberra, Tralee NSW 2620, and Queanbeyan. Open 7 days, 8:00 AM – 8:00 PM."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_AU" />
+    <meta name="theme-color" content="#0B2545" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B2545'/%3E%3Cpath d='M10 23L24 11l14 12' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M14 21v14h20V21' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M24 18l1.8 4.2 4.2 1.8-4.2 1.8L24 30l-1.8-4.2L18 24l4.2-1.8z' fill='%2360A5FA'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-white text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-950">
+    <div id="root"></div>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var p = params.get("p");
+        if (p) {
+          var cleanPath = p.charAt(0) === "/" ? p : "/" + p;
+          var base = window.location.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "");
+          params.delete("p");
+          var rest = params.toString();
+          var target = (base || "") + cleanPath + (rest ? "?" + rest : "") + window.location.hash;
+          window.history.replaceState(null, "", target);
+        }
+      })();
+    </script>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
