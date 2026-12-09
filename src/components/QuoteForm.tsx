@@ -136,7 +136,16 @@ export function QuoteForm({ selectedService, onServiceChange, focusTrigger }: Qu
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate>
+        <form
+          name="quote"
+          method="POST"
+          data-netlify="true"
+          netlify-honeypot="bot-field"
+          onSubmit={handleSubmit}
+          noValidate
+        >
+          <input type="hidden" name="form-name" value="quote" />
+          <input type="hidden" name="bot-field" value="" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-2.5">
             <label className="block font-semibold text-[0.84rem] text-[#0B2545]">
               Full name

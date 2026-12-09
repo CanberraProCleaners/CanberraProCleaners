@@ -31,6 +31,26 @@
   </head>
   <body class="bg-white text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-950">
     <div id="root"></div>
+    <form name="quote" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="quote" />
+      <input type="text" name="bot-field" />
+      <input type="text" name="referenceId" />
+      <input type="text" name="name" />
+      <input type="tel" name="mobile" />
+      <input type="email" name="email" />
+      <input type="text" name="address" />
+      <input type="text" name="service" />
+      <input type="text" name="preferredDay" />
+      <textarea name="notes"></textarea>
+    </form>
+    <form name="review" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="review" />
+      <input type="text" name="bot-field" />
+      <input type="text" name="name" />
+      <input type="text" name="suburb" />
+      <input type="text" name="rating" />
+      <textarea name="text"></textarea>
+    </form>
     <script>
       (function () {
         var params = new URLSearchParams(window.location.search);

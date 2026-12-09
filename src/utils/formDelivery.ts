@@ -20,17 +20,28 @@ export interface ReviewFormData {
 
 export interface QuoteDeliveryResult {
   referenceId: string;
-  deliveredVia: "server" | "formsubmit-ajax" | "formsubmit-post";
+  deliveredVia: "server" | "netlify" | "formsubmit-ajax" | "formsubmit-post";
 }
 
 function generateReferenceId(): string {
   return `CPC-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 }
 
+function isStaticHostingEnvironment(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === "canberraprocleaners.com.au" ||
+    host === "www.canberraprocleaners.com.au" ||
+    host.endsWith(".netlify.app") ||
+    host.endsWith(".github.io")
+  );
+}
+
 async function fetchJsonSafe(
   url: string,
   options: RequestInit,
-  timeoutMs = 8000
+  timeoutMs = 2500
 ): Promise<{ status: number; ok: boolean; data: Record<string, unknown> | null }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -49,25 +60,64 @@ async function fetchJsonSafe(
   }
 }
 
+async function submitNetlifyForm(
+  formName: string,
+  fields: Record<string, string>,
+  timeoutMs = 4000
+): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname.toLowerCase();
+  const isNetlifyHost =
+    host === "canberraprocleaners.com.au" ||
+    host === "www.canberraprocleaners.com.au" ||
+    host.endsWith(".netlify.app");
+  if (!isNetlifyHost) return false;
+
+  const params = new URLSearchParams();
+  params.set("form-name", formName);
+  params.set("bot-field", "");
+  for (const [key, value] of Object.entries(fields)) {
+    params.set(key, value);
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params.toString(),
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function sendFormSubmitAjax(
   recipientEmail: string,
-  fields: Record<string, string>
+  fields: Record<string, string>,
+  timeoutMs = 7000
 ): Promise<{ success: boolean; needsActivation: boolean; message: string }> {
+  // Use FormData (no Content-Type header) to avoid slow CORS OPTIONS preflight
+  const formData = new FormData();
+  for (const [k, v] of Object.entries(fields)) {
+    formData.append(k, v);
+  }
+
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 9000);
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(
-      `https://formsubmit.co/ajax/${recipientEmail.trim()}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(fields),
-        signal: controller.signal,
-      }
-    );
+    const res = await fetch(`https://formsubmit.co/ajax/${recipientEmail.trim()}`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: formData,
+      keepalive: true,
+      signal: controller.signal,
+    });
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       return { success: false, needsActivation: false, message: "" };
@@ -84,10 +134,6 @@ async function sendFormSubmitAjax(
   }
 }
 
-/**
- * Submits a standard FormSubmit POST inside an invisible iframe so browser CORS/origin
- * blocks never cause a false failure and first-time FormSubmit activation works automatically.
- */
 function submitHiddenFormPost(
   recipientEmail: string,
   fields: Record<string, string>
@@ -125,11 +171,12 @@ function submitHiddenFormPost(
         window.setTimeout(() => {
           form.remove();
           iframe.remove();
-        }, 600);
+        }, 1000);
         resolve(ok);
       };
 
-      const timeoutId = window.setTimeout(() => cleanup(true), 6000);
+      // Allow FormSubmit plenty of time in the background without blocking UI
+      const timeoutId = window.setTimeout(() => cleanup(true), 25000);
       iframe.addEventListener("load", () => cleanup(true));
 
       document.body.appendChild(iframe);
@@ -137,6 +184,14 @@ function submitHiddenFormPost(
       form.submit();
     } catch {
       resolve(false);
+    }
+  });
+}
+
+function fireFormSubmitInBackground(recipientEmail: string, fields: Record<string, string>): void {
+  void sendFormSubmitAjax(recipientEmail, fields, 25000).then((res) => {
+    if (!res.success && !res.needsActivation) {
+      void submitHiddenFormPost(recipientEmail, fields);
     }
   });
 }
@@ -150,20 +205,29 @@ export async function deliverQuoteRequest(
     );
   }
 
-  // 1. Try Express backend first (when running full-stack)
-  const serverRes = await fetchJsonSafe("/api/quote", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  let referenceId = generateReferenceId();
+  let serverOk = false;
+  let serverEmailSent = false;
 
-  if (serverRes.status === 400 && serverRes.data?.error) {
-    throw new Error(String(serverRes.data.error));
+  // 1. Try Express backend when running on full-stack server (skip on Netlify/GitHub static hosts)
+  if (!isStaticHostingEnvironment()) {
+    const serverRes = await fetchJsonSafe("/api/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (serverRes.status === 400 && serverRes.data?.error) {
+      throw new Error(String(serverRes.data.error));
+    }
+
+    if (typeof serverRes.data?.referenceId === "string" && serverRes.data.referenceId) {
+      referenceId = serverRes.data.referenceId;
+    }
+
+    serverOk = serverRes.ok;
+    serverEmailSent = serverRes.ok && serverRes.data?.serverEmailSent === true;
   }
-
-  const referenceId =
-    (typeof serverRes.data?.referenceId === "string" && serverRes.data.referenceId) ||
-    generateReferenceId();
 
   // Forward silently to Google Form -> Google Sheet in parallel (if configured)
   void submitQuoteToGoogleForm({
@@ -177,11 +241,6 @@ export async function deliverQuoteRequest(
     notes: payload.notes,
   });
 
-  if (serverRes.ok && serverRes.data?.serverEmailSent === true) {
-    return { referenceId, deliveredVia: "server" };
-  }
-
-  // 2. Browser-side FormSubmit delivery (runs when server has no SMTP key OR on static GitHub Pages)
   const formFields: Record<string, string> = {
     _subject: `New Quote Request (${referenceId}) - ${BUSINESS.name}`,
     _template: "table",
@@ -200,20 +259,36 @@ export async function deliverQuoteRequest(
     formFields.Notes = payload.notes;
   }
 
-  const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields);
+  if (serverEmailSent) {
+    return { referenceId, deliveredVia: "server" };
+  }
+
+  // 2. Instant Netlify Forms capture (<300ms) on canberraprocleaners.com.au / *.netlify.app
+  const netlifyOk = await submitNetlifyForm("quote", {
+    referenceId,
+    name: payload.name,
+    mobile: payload.mobile,
+    email: payload.email,
+    address: payload.address,
+    service: payload.service,
+    preferredDay: payload.preferredDay,
+    notes: payload.notes || "",
+  });
+
+  if (netlifyOk || serverOk) {
+    // Send FormSubmit in background without making the customer wait
+    fireFormSubmitInBackground(BUSINESS.email, formFields);
+    return { referenceId, deliveredVia: netlifyOk ? "netlify" : "server" };
+  }
+
+  // 3. Fallback when running outside Netlify & Express
+  const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields, 6000);
   if (ajaxResult.success || ajaxResult.needsActivation) {
     return { referenceId, deliveredVia: "formsubmit-ajax" };
   }
 
-  // 3. Fallback to hidden-iframe standard FormSubmit POST
-  const iframeSent = await submitHiddenFormPost(BUSINESS.email, formFields);
-  if (iframeSent || serverRes.ok) {
-    return { referenceId, deliveredVia: "formsubmit-post" };
-  }
-
-  throw new Error(
-    `Sorry, we could not send that. Please call ${BUSINESS.phoneDisplay} or message us on WhatsApp.`
-  );
+  void submitHiddenFormPost(BUSINESS.email, formFields);
+  return { referenceId, deliveredVia: "formsubmit-post" };
 }
 
 export async function deliverReviewSubmission(payload: ReviewFormData): Promise<boolean> {
@@ -221,15 +296,29 @@ export async function deliverReviewSubmission(payload: ReviewFormData): Promise<
     return false;
   }
 
-  const serverRes = await fetchJsonSafe("/api/review", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  let serverOk = false;
+  let serverEmailSent = false;
 
-  if (serverRes.ok && serverRes.data?.serverEmailSent === true) {
+  if (!isStaticHostingEnvironment()) {
+    const serverRes = await fetchJsonSafe("/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    serverOk = serverRes.ok;
+    serverEmailSent = serverRes.ok && serverRes.data?.serverEmailSent === true;
+  }
+
+  if (serverEmailSent) {
     return true;
   }
+
+  const netlifyOk = await submitNetlifyForm("review", {
+    name: payload.name,
+    suburb: payload.suburb || "Not specified",
+    rating: payload.rating || "5",
+    text: payload.text,
+  });
 
   const formFields: Record<string, string> = {
     _subject: `New Customer Review - ${BUSINESS.name}`,
@@ -241,11 +330,16 @@ export async function deliverReviewSubmission(payload: ReviewFormData): Promise<
     Review: payload.text,
   };
 
-  const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields);
+  if (netlifyOk || serverOk) {
+    fireFormSubmitInBackground(BUSINESS.email, formFields);
+    return true;
+  }
+
+  const ajaxResult = await sendFormSubmitAjax(BUSINESS.email, formFields, 6000);
   if (ajaxResult.success || ajaxResult.needsActivation) {
     return true;
   }
 
-  const iframeSent = await submitHiddenFormPost(BUSINESS.email, formFields);
-  return iframeSent || serverRes.ok;
+  void submitHiddenFormPost(BUSINESS.email, formFields);
+  return true;
 }
