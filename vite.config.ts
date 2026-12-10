@@ -7,21 +7,75 @@ import {defineConfig} from 'vite';
 
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
-const STATIC_SUB_ROUTES = [
-  'services',
-  'end-of-lease-cleaning-canberra',
-  'carpet-cleaning-canberra',
-  'house-cleaning-canberra',
-  'commercial-cleaning-canberra',
-  'about',
-  'blog',
-  'end-of-lease-cleaning-checklist',
-  'how-often-steam-clean-carpets',
-  'tile-and-grout-cleaning',
-  'reviews',
-  'contact',
-  'privacy',
-];
+const ROUTE_SEO: Record<string, { title: string; description: string }> = {
+  services: {
+    title: 'Cleaning Services in Canberra | Canberra Pro Cleaners',
+    description:
+      'Explore all 13 cleaning services in Canberra, Tralee and Queanbeyan including end of lease, carpet steam, house, and office cleaning.',
+  },
+  'end-of-lease-cleaning-canberra': {
+    title: 'End of Lease Cleaning in Canberra | Bond Back Guarantee | Canberra Pro Cleaners',
+    description:
+      'Thorough end of lease bond cleaning in Canberra, Tralee and Queanbeyan with a bond-back guarantee. Request a free quote today.',
+  },
+  'carpet-cleaning-canberra': {
+    title: 'Carpet Steam Cleaning in Canberra | From $115 | Canberra Pro Cleaners',
+    description:
+      'Deep hot water carpet steam cleaning in Canberra. 2 rooms from $115, 3 rooms from $135. Safe for kids and pets.',
+  },
+  'house-cleaning-canberra': {
+    title: 'House Cleaning in Canberra | Canberra Pro Cleaners',
+    description:
+      'Reliable one-off, weekly, or fortnightly house cleaning across Canberra, Tralee and Queanbeyan. Get a free quote.',
+  },
+  'commercial-cleaning-canberra': {
+    title: 'Office & Commercial Cleaning in Canberra | Canberra Pro Cleaners',
+    description:
+      'Commercial, office, strata, and retail cleaning in Canberra, including after-hours schedules. Request a fixed quote.',
+  },
+  about: {
+    title: 'About Us | Canberra Pro Cleaners',
+    description:
+      'Meet Canberra Pro Cleaners — a local Tralee & Canberra cleaning team serving homes, rentals, and businesses 7 days a week.',
+  },
+  blog: {
+    title: 'Cleaning Tips & Advice Blog | Canberra Pro Cleaners',
+    description:
+      'Practical cleaning checklists and carpet & tile care tips for Canberra tenants, homeowners, and businesses.',
+  },
+  'end-of-lease-cleaning-checklist': {
+    title: 'End of Lease Cleaning Checklist | Canberra Pro Cleaners',
+    description:
+      'Complete end of lease cleaning checklist covering kitchens, bathrooms, walls, and carpets for Canberra bond inspections.',
+  },
+  'how-often-steam-clean-carpets': {
+    title: 'How Often Should You Steam Clean Carpets? | Canberra Pro Cleaners',
+    description:
+      'Learn how often Canberra homes should steam clean carpets to remove allergens, stains, and odours.',
+  },
+  'tile-and-grout-cleaning': {
+    title: 'Why Tile and Grout Cleaning Is Worth It | Canberra Pro Cleaners',
+    description:
+      'See how professional tile and grout cleaning restores bathrooms and kitchen floors across Canberra.',
+  },
+  reviews: {
+    title: 'Customer Reviews | Canberra Pro Cleaners',
+    description:
+      'Read customer reviews or share feedback about Canberra Pro Cleaners across Canberra, Tralee and Queanbeyan.',
+  },
+  contact: {
+    title: 'Contact & Free Quote | Canberra Pro Cleaners',
+    description:
+      'Contact Canberra Pro Cleaners for a free cleaning quote or same-day booking. Open 7 days, 8:00 AM – 8:00 PM.',
+  },
+  privacy: {
+    title: 'Privacy Policy | Canberra Pro Cleaners',
+    description:
+      'How Canberra Pro Cleaners collects, uses, and protects your personal contact and quote information.',
+  },
+};
+
+const STATIC_SUB_ROUTES = Object.keys(ROUTE_SEO);
 
 function buildGitHub404Html(): string {
   const routesJson = JSON.stringify(STATIC_SUB_ROUTES);
@@ -94,8 +148,41 @@ export default defineConfig(() => {
             fs.writeFileSync(path.join(distDir, '404.html'), buildGitHub404Html());
 
             for (const route of STATIC_SUB_ROUTES) {
+              const seo = ROUTE_SEO[route];
+              const canonicalUrl = `https://canberraprocleaners.com.au/${route}`;
+              const escapedTitle = seo.title
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+              const escapedDesc = seo.description
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;');
+
+              const routeHtml = indexHtml
+                .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
+                .replace(
+                  /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+                  `<meta name="description" content="${escapedDesc}" />`
+                )
+                .replace(
+                  /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+                  `<link rel="canonical" href="${canonicalUrl}" />`
+                )
+                .replace(
+                  /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+                  `<meta property="og:url" content="${canonicalUrl}" />`
+                )
+                .replace(
+                  /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+                  `<meta property="og:title" content="${escapedTitle}" />`
+                )
+                .replace(
+                  /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+                  `<meta property="og:description" content="${escapedDesc}" />`
+                );
+
               // Root-level <route>.html (e.g. services.html, about.html) works directly with base: './'
-              fs.writeFileSync(path.join(distDir, `${route}.html`), indexHtml);
+              fs.writeFileSync(path.join(distDir, `${route}.html`), routeHtml);
 
               // Trailing-slash directory stub (<route>/index.html) cleanly bounces up 1 level to ../?p=/<route>
               const subDir = path.join(distDir, route);

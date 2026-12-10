@@ -110,7 +110,16 @@ export default function App() {
 
   useEffect(() => {
     document.title = getRouteTitle(currentPath);
-  }, [currentPath]);
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalEl) {
+      const host = window.location.hostname.toLowerCase();
+      const baseOrigin =
+        host === "canberraprocleaners.com.au" || host === "www.canberraprocleaners.com.au"
+          ? "https://canberraprocleaners.com.au"
+          : window.location.origin;
+      canonicalEl.href = `${baseOrigin}${buildAppUrl(basePrefix, currentPath)}`;
+    }
+  }, [basePrefix, currentPath]);
 
   useEffect(() => {
     const onPopState = () => {
